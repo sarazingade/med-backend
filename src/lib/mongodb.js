@@ -19,7 +19,11 @@ async function connectToDatabase() {
   if (!cached.promise) {
     const opts = { bufferCommands: false };
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongoose) => {
+      console.log("✅ MongoDB Connected Successfully to medtechDB");
       return mongoose;
+    }).catch((err) => {
+      console.error("❌ MongoDB Connection Error:", err.message);
+      throw err;
     });
   }
   cached.conn = await cached.promise;
