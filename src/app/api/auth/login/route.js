@@ -1,6 +1,5 @@
 import connectToDatabase from "@/lib/mongodb";
-import Patient from "@/models/Patient";
-import Doctor from "@/models/Doctor";
+import User from "@/models/User";
 import { NextResponse } from "next/server";
 
 export async function POST(req) {
@@ -18,27 +17,18 @@ export async function POST(req) {
 
     const trimmedIdentifier = identifier.trim().toLowerCase();
 
-    // Check Patients collection
-    let user = await Patient.findOne({
+    // 🔬 Check UNIFIED Users collection
+    const user = await User.findOne({
       $or: [
         { email: trimmedIdentifier },
-        { phone: trimmedIdentifier }
+        { phone: trimmedIdentifier },
+        { patientId: identifier.trim().toUpperCase() } // Also allow login by Patient ID
       ]
     });
 
-    // If not found, check Doctors collection
-    if (!user) {
-      user = await Doctor.findOne({
-        $or: [
-          { email: trimmedIdentifier },
-          { phone: trimmedIdentifier }
-        ]
-      });
-    }
-
     if (!user) {
       return NextResponse.json(
-        { message: "No account found with this Email or Mobile Number." },
+        { message: "No account found with this Email, Mobile Number, or Patient ID." },
         { status: 404 }
       );
     }
@@ -91,3 +81,4 @@ export async function OPTIONS() {
     }
   });
 }
+

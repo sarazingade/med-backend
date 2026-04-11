@@ -40,5 +40,5 @@ const DoctorSchema = new mongoose.Schema({
     updatedAt: { type: Date, default: Date.now }
 }, { timestamps: true });
 
-// This forces MongoDB to use the "doctors" collection
-export default mongoose.models.Doctor || mongoose.model("Doctor", DoctorSchema, "doctors");
+// This forces MongoDB to use the "users" collection
+export default mongoose.models.Doctor || mongoose.model("Doctor", DoctorSchema, "users");

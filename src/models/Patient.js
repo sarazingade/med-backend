@@ -40,5 +40,5 @@ const PatientSchema = new mongoose.Schema({
     profilePic: { type: String, default: "" }
 }, { timestamps: true });
 
-// This forces MongoDB to use the "patients" collection
-export default mongoose.models.Patient || mongoose.model("Patient", PatientSchema, "patients");
+// This forces MongoDB to use the "users" collection
+export default mongoose.models.Patient || mongoose.model("Patient", PatientSchema, "users");

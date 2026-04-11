@@ -1,6 +1,5 @@
 import connectToDatabase from "@/lib/mongodb";
-import Patient from "@/models/Patient";
-import Doctor from "@/models/Doctor";
+import User from "@/models/User";
 import { NextResponse } from "next/server";
 
 export async function POST(req) {
@@ -17,54 +16,45 @@ export async function POST(req) {
     }
 
     const targetRole = role === "doctor" ? "doctor" : "patient";
-    const Model = targetRole === "doctor" ? Doctor : Patient;
 
-    // Check if user already exists in the specific collection
-    const existingUser = await Model.findOne({
+    // 🔬 Check if user already exists in the UNIFIED collection
+    const existingUser = await User.findOne({
       $or: [
-        { email: email ? email.toLowerCase() : null },
-        { phone: phone || null }
-      ].filter(condition => Object.values(condition)[0] !== null)
+        { email: email ? email.toLowerCase() : "___missing___" },
+        { phone: phone || "___missing___" }
+      ]
     });
 
     if (existingUser) {
       return NextResponse.json(
-        { message: `A ${targetRole} with this email or phone already exists` },
+        { message: `An account with this email or phone already exists.` },
         { status: 409 }
       );
     }
 
-    let newUser;
+    let userData = {
+      name,
+      email: email ? email.toLowerCase() : undefined,
+      phone,
+      password, // Using plain text to match existing demo logic
+      role: targetRole,
+    };
+
     if (targetRole === "patient") {
       // Generate a unique patientId for patients
       let patientId = `PT-${Math.floor(100000 + Math.random() * 900000)}`;
-      while (await Patient.findOne({ patientId })) {
+      while (await User.findOne({ patientId })) {
         patientId = `PT-${Math.floor(100000 + Math.random() * 900000)}`;
       }
-
-      newUser = new Patient({
-        name,
-        email: email ? email.toLowerCase() : undefined,
-        phone,
-        password, // Using plain text to match existing demo logic
-        role: "patient",
-        patientId
-      });
-    } else {
-      newUser = new Doctor({
-        name,
-        email: email ? email.toLowerCase() : undefined,
-        phone,
-        password,
-        role: "doctor"
-      });
+      userData.patientId = patientId;
     }
 
+    const newUser = new User(userData);
     await newUser.save();
 
     return NextResponse.json(
       { 
-        message: `${targetRole.charAt(0).toUpperCase() + targetRole.slice(1)} created successfully in separate collection`, 
+        message: `${targetRole.charAt(0).toUpperCase() + targetRole.slice(1)} created successfully in unified collection`, 
         user: {
           id: newUser._id,
           name: newUser.name,
@@ -100,3 +90,4 @@ export async function OPTIONS() {
     }
   });
 }
+
