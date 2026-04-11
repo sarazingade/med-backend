@@ -4,7 +4,11 @@ export function middleware(request) {
   // Get hostname to decide which origin to allow
   // For local development, allow localhost:3000
   const origin = request.headers.get("origin") || "";
-  const allowedOrigins = ["http://localhost:3000", "https://medtech-medivault.vercel.app"];
+  const allowedOrigins = [
+    "http://localhost:3000", 
+    "https://med-frontend-i2s9.vercel.app",
+    "https://medtech-medivault.vercel.app"
+  ];
   
   const isAllowed = allowedOrigins.includes(origin) || !origin;
 
