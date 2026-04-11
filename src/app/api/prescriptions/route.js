@@ -2,6 +2,8 @@ import connectToDatabase from "@/lib/mongodb";
 import Prescription from "@/models/Prescription";
 import { NextResponse } from "next/server";
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req) {
     try {
         await connectToDatabase();

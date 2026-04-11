@@ -3,6 +3,8 @@ import Insurance from "@/models/Insurance";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req) {
     try {
         await connectToDatabase();
