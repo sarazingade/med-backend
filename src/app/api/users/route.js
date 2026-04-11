@@ -1,5 +1,6 @@
 import connectToDatabase from "@/lib/mongodb";
-import User from "@/models/User";
+import Patient from "@/models/Patient";
+import Doctor from "@/models/Doctor";
 import { NextResponse } from "next/server";
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +13,7 @@ export async function GET(req) {
     const patientId = req.nextUrl.searchParams.get("patientId");
     
     if (patientId) {
-      const user = await User.findOne({ patientId, role: "patient" }, "-password");
+      const user = await Patient.findOne({ patientId }, "-password");
       if (!user) {
         return NextResponse.json({ message: "Patient not found" }, { status: 404 });
       }
@@ -21,25 +22,36 @@ export async function GET(req) {
 
     // Optional: Return all users (for general doctor view if needed)
     const role = req.nextUrl.searchParams.get("role");
-    const query = role ? { role } : {};
     
-    const users = await User.find(query, "-password");
-    return NextResponse.json(users, { status: 200 });
+    let doctors = [];
+    let patients = [];
+
+    if (!role || role === "doctor") {
+      doctors = await Doctor.find({}, "-password");
+    }
+    if (!role || role === "patient") {
+      patients = await Patient.find({}, "-password");
+    }
+    
+    return NextResponse.json([...doctors, ...patients], { status: 200 });
   } catch (error) {
     console.error("GET /api/users Error:", error);
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
   }
 }
+
 export async function PATCH(req) {
   try {
     await connectToDatabase();
-    const { id, password } = await req.json();
+    const { id, password, role } = await req.json();
     
     if (!id || !password) {
       return NextResponse.json({ message: "ID and new password are required" }, { status: 400 });
     }
 
-    const updatedUser = await User.findByIdAndUpdate(id, { password }, { new: true });
+    const Model = role === "doctor" ? Doctor : Patient;
+    const updatedUser = await Model.findByIdAndUpdate(id, { password }, { new: true });
+    
     if (!updatedUser) {
       return NextResponse.json({ message: "User not found" }, { status: 404 });
     }
@@ -50,3 +62,4 @@ export async function PATCH(req) {
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
   }
 }
+

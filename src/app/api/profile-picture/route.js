@@ -1,8 +1,17 @@
 import connectToDatabase from "@/lib/mongodb";
-import User from "@/models/User";
+import Patient from "@/models/Patient";
+import Doctor from "@/models/Doctor";
 import { NextResponse } from "next/server";
 
 export const dynamic = 'force-dynamic';
+
+async function findUserAcrossCollections(query) {
+    let user = await Patient.findOne(query);
+    if (!user) {
+        user = await Doctor.findOne(query);
+    }
+    return user;
+}
 
 // GET profile picture by user id or email
 export async function GET(req) {
@@ -17,14 +26,16 @@ export async function GET(req) {
 
     let user = null;
     if (id) {
-      try {
-        user = await User.findById(id).select("profilePic name");
-      } catch (idError) {
-        // Invalid ObjectId format — try as string query for patientId
-        user = await User.findOne({ patientId: id }).select("profilePic name");
-      }
+        // Try as ObjectId first
+        try {
+            user = await Patient.findById(id).select("profilePic");
+            if (!user) user = await Doctor.findById(id).select("profilePic");
+        } catch {
+            // Try as patientId string
+            user = await Patient.findOne({ patientId: id }).select("profilePic");
+        }
     } else if (email) {
-      user = await User.findOne({ email }).select("profilePic name");
+      user = await findUserAcrossCollections({ email });
     }
 
     return NextResponse.json({ profilePic: user?.profilePic || "" }, { status: 200 });
@@ -38,15 +49,7 @@ export async function GET(req) {
 export async function POST(req) {
   try {
     await connectToDatabase();
-
-    let body;
-    try {
-      body = await req.json();
-    } catch {
-      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-    }
-
-    const { id, email, profilePic } = body;
+    const { id, email, profilePic, role } = await req.json();
 
     if (!id && !email) {
       return NextResponse.json({ error: "ID or email required" }, { status: 400 });
@@ -56,16 +59,17 @@ export async function POST(req) {
       return NextResponse.json({ error: "profilePic (base64) required" }, { status: 400 });
     }
 
-    // Limit size to ~5MB base64
-    if (profilePic.length > 7_000_000) {
-      return NextResponse.json({ error: "Image too large (max 5MB)" }, { status: 413 });
-    }
-
     let user;
+    const Model = role === "doctor" ? Doctor : Patient;
+    
     if (id) {
-       user = await User.findByIdAndUpdate(id, { profilePic }, { new: true }).select("-password");
+        user = await Model.findByIdAndUpdate(id, { profilePic }, { new: true });
+        if (!user && !role) { // Try other model if role not provided
+            const OtherModel = role === "doctor" ? Patient : Doctor;
+            user = await OtherModel.findByIdAndUpdate(id, { profilePic }, { new: true });
+        }
     } else {
-       user = await User.findOneAndUpdate({ email }, { profilePic }, { new: true }).select("-password");
+        user = await Model.findOneAndUpdate({ email }, { profilePic }, { new: true });
     }
 
     if (!user) {
@@ -84,12 +88,13 @@ export async function DELETE(req) {
   try {
     await connectToDatabase();
     const id = req.nextUrl.searchParams.get("id");
+    const role = req.nextUrl.searchParams.get("role");
 
-    if (!id) {
-      return NextResponse.json({ error: "ID required" }, { status: 400 });
-    }
+    if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
 
-    await User.findByIdAndUpdate(id, { profilePic: "" });
+    const Model = role === "doctor" ? Doctor : Patient;
+    await Model.findByIdAndUpdate(id, { profilePic: "" });
+    if (!role) await (role === "doctor" ? Patient : Doctor).findByIdAndUpdate(id, { profilePic: "" });
 
     return NextResponse.json({ message: "Profile picture removed" }, { status: 200 });
   } catch (error) {
@@ -97,4 +102,5 @@ export async function DELETE(req) {
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
+
 

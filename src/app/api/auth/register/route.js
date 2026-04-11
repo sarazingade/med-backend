@@ -1,5 +1,6 @@
 import connectToDatabase from "@/lib/mongodb";
-import User from "@/models/User";
+import Patient from "@/models/Patient";
+import Doctor from "@/models/Doctor";
 import { NextResponse } from "next/server";
 
 export async function POST(req) {
@@ -15,17 +16,24 @@ export async function POST(req) {
       );
     }
 
+    const Model = role === "doctor" ? Doctor : Patient;
     const targetRole = role === "doctor" ? "doctor" : "patient";
 
-    // 🔬 Check if user already exists in the UNIFIED collection
-    const existingUser = await User.findOne({
+    // Check if user already exists in EITHER collection
+    const existingPatient = await Patient.findOne({
+      $or: [
+        { email: email ? email.toLowerCase() : "___missing___" },
+        { phone: phone || "___missing___" }
+      ]
+    });
+    const existingDoctor = await Doctor.findOne({
       $or: [
         { email: email ? email.toLowerCase() : "___missing___" },
         { phone: phone || "___missing___" }
       ]
     });
 
-    if (existingUser) {
+    if (existingPatient || existingDoctor) {
       return NextResponse.json(
         { message: `An account with this email or phone already exists.` },
         { status: 409 }
@@ -43,18 +51,18 @@ export async function POST(req) {
     if (targetRole === "patient") {
       // Generate a unique patientId for patients
       let patientId = `PT-${Math.floor(100000 + Math.random() * 900000)}`;
-      while (await User.findOne({ patientId })) {
+      while (await Patient.findOne({ patientId })) {
         patientId = `PT-${Math.floor(100000 + Math.random() * 900000)}`;
       }
       userData.patientId = patientId;
     }
 
-    const newUser = new User(userData);
+    const newUser = new Model(userData);
     await newUser.save();
 
     return NextResponse.json(
       { 
-        message: `${targetRole.charAt(0).toUpperCase() + targetRole.slice(1)} created successfully in unified collection`, 
+        message: `${targetRole.charAt(0).toUpperCase() + targetRole.slice(1)} created successfully in '${targetRole}s' collection`, 
         user: {
           id: newUser._id,
           name: newUser.name,
@@ -65,6 +73,7 @@ export async function POST(req) {
       },
       { status: 201 }
     );
+
   } catch (error) {
     console.error("Register Error:", error);
     return NextResponse.json(
