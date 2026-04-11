@@ -8,10 +8,12 @@ if (!cached) {
 
 async function connectToDatabase() {
   const MONGODB_URI = process.env.MONGODB_URI;
-
+  console.log("🔍 Checking MONGODB_URI...");
   if (!MONGODB_URI) {
-    throw new Error("❌ MONGODB_URI is missing! Please define it in your .env.local file.");
+    console.error("❌ MONGODB_URI is missing in process.env!");
+    throw new Error("❌ MONGODB_URI is missing! Please define it in your Vercel Environment Variables.");
   }
+  console.log("🔗 URI found (starts with):", MONGODB_URI.substring(0, 15) + "...");
 
   if (cached.conn) {
     return cached.conn;
