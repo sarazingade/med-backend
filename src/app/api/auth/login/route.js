@@ -1,5 +1,6 @@
 import connectToDatabase from "@/lib/mongodb";
-import User from "@/models/User";
+import Patient from "@/models/Patient";
+import Doctor from "@/models/Doctor";
 import { NextResponse } from "next/server";
 
 export async function POST(req) {
@@ -16,15 +17,26 @@ export async function POST(req) {
     }
 
     const trimmedIdentifier = identifier.trim().toLowerCase();
+    const upperIdentifier = identifier.trim().toUpperCase();
 
-    // 🔬 Check UNIFIED Users collection
-    const user = await User.findOne({
+    // Check Patients collection first
+    let user = await Patient.findOne({
       $or: [
         { email: trimmedIdentifier },
         { phone: trimmedIdentifier },
-        { patientId: identifier.trim().toUpperCase() } // Also allow login by Patient ID
+        { patientId: upperIdentifier }
       ]
     });
+
+    // If not found in Patients, check Doctors collection
+    if (!user) {
+      user = await Doctor.findOne({
+        $or: [
+          { email: trimmedIdentifier },
+          { phone: trimmedIdentifier }
+        ]
+      });
+    }
 
     if (!user) {
       return NextResponse.json(
@@ -32,6 +44,7 @@ export async function POST(req) {
         { status: 404 }
       );
     }
+
 
     if (user.password !== password) {
       return NextResponse.json(
