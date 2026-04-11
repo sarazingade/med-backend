@@ -1,5 +1,6 @@
 import connectToDatabase from "@/lib/mongodb";
 import Billing from "@/models/Billing";
+import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 
 export async function GET(req) {
@@ -41,7 +42,7 @@ export async function PUT(req) {
 
         // Use collection.updateOne to bypass schema strictness
         await Billing.collection.updateOne(
-            { _id: new (require('mongoose').Types.ObjectId)(id) },
+            { _id: new mongoose.Types.ObjectId(id) },
             { $set: updateFields }
         );
         
